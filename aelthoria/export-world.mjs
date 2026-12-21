@@ -24,14 +24,21 @@ const stopServer = () => {
     // already stopped
   }
 };
+for (const sig of ["SIGINT", "SIGTERM"]) {
+  process.on(sig, () => {
+    stopServer();
+    process.exit(130);
+  });
+}
 
+let browser;
 try {
   await new Promise((resolve, reject) => {
     server.stdout.on("data", chunk => String(chunk).includes("Local") && resolve());
     server.on("exit", code => reject(new Error(`dev server exited with ${code}`)));
   });
 
-  const browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -41,7 +48,11 @@ try {
   await page.waitForFunction(count, undefined, { timeout: 120000 });
   const before = await page.evaluate(count);
   await page.locator("#mapToLoad").setInputFiles(mapFile);
-  await page.waitForFunction(seen => (window.FMG?.mapHistory?.length ?? 0) > seen, before, { timeout: 120000 });
+  try {
+    await page.waitForFunction(seen => (window.FMG?.mapHistory?.length ?? 0) > seen, before, { timeout: 120000 });
+  } catch (error) {
+    throw new Error(`map load failed: ${error.message}\n${errors.length ? errors.join("\n") : "no page errors"}`);
+  }
   if (errors.length) throw new Error(`page errors while loading:\n${errors.join("\n")}`);
 
   const data = await page.evaluate(() => {
@@ -98,7 +109,7 @@ try {
   console.log(
     `exported ${data.packCells.length} cells, ${data.states.length} states, ${data.burgs.length} burgs from FMG ${data.fmgVersion}`
   );
-  await browser.close();
 } finally {
+  await browser?.close();
   stopServer();
 }
