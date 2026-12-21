@@ -26,7 +26,7 @@ before(async () => {
   fmg = await loadFmg();
 });
 after(async () => {
-  await fmg.server.close();
+  await fmg?.server.close();
 });
 
 const digest = ({ tempSea, prec, koppen, wind }) =>
@@ -57,6 +57,28 @@ test("land has a winter and a class; water has no class", () => {
 test("rejects a raster whose sizes disagree", () => {
   const { input, metres } = island();
   assert.throws(() => solve(fmg, { ...input, ny: input.ny + 1 }, metres), /expected/);
+});
+
+test("rejects a missing precipitation and a box that does not fit", () => {
+  const { input, metres } = island();
+  const { precipitation, ...noRain } = input;
+  assert.throws(() => solve(fmg, noRain, metres), /precipitation/);
+  assert.throws(() => solve(fmg, { ...input, ox: input.nx }, metres), /ox/);
+  assert.throws(() => solve(fmg, { ...input, oy: 2 * input.ny }, metres), /oy/);
+});
+
+test("January winds over open ocean at 45°N blow toward the north-east", () => {
+  const { input } = island();
+  const n = input.nx * input.ny;
+  const { wind } = solve(fmg, input, new Float32Array(n));
+  const j = input.lat.reduce((best, l, k) => (Math.abs(l - 45) < Math.abs(input.lat[best] - 45) ? k : best), 0);
+  const mean = b => {
+    let sum = 0;
+    for (let i = 0; i < input.nx; i++) sum += wind[b * n + j * input.nx + i];
+    return sum / input.nx;
+  };
+  assert.ok(mean(0) > 0, `January east at ${input.lat[j]}°N is ${mean(0)}`);
+  assert.ok(mean(1) > 0, `January north at ${input.lat[j]}°N is ${mean(1)}`);
 });
 
 test("matches the blessed output", () => {

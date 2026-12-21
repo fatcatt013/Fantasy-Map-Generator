@@ -32,12 +32,41 @@ export async function loadFmg() {
     optimizeDeps: { noDiscovery: true, include: [] }
   });
   const fmg = { server };
-  for (const [name, path] of Object.entries(MODULES)) fmg[name] = await server.ssrLoadModule(path);
+  try {
+    for (const [name, path] of Object.entries(MODULES)) fmg[name] = await server.ssrLoadModule(path);
+  } catch (error) {
+    await server.close();
+    throw error;
+  }
   return fmg;
+}
+
+/** throws an Error naming the first bad field of the input */
+function validate(input) {
+  if (!input || typeof input !== "object") throw new Error("input must be an object");
+  const finite = (name, v) => {
+    if (typeof v !== "number" || !Number.isFinite(v))
+      throw new Error(`input.${name} must be a finite number, got ${v}`);
+  };
+  for (const name of ["nx", "ny", "ox", "oy", "cols", "rows", "deg", "stepKm", "precipitation"])
+    finite(name, input[name]);
+  for (const name of ["equator", "northPole", "southPole"]) finite(`temperature.${name}`, input.temperature?.[name]);
+  for (const name of ["nx", "ny", "cols", "rows"]) {
+    if (!Number.isInteger(input[name]) || input[name] <= 0)
+      throw new Error(`input.${name} must be a positive integer, got ${input[name]}`);
+  }
+  for (const name of ["ox", "oy"]) {
+    if (input[name] < 0) throw new Error(`input.${name} must be >= 0, got ${input[name]}`);
+  }
+  if (input.ox + input.cols > input.nx)
+    throw new Error(`input.ox + cols (${input.ox + input.cols}) exceeds nx (${input.nx})`);
+  if (input.oy + input.rows > input.ny)
+    throw new Error(`input.oy + rows (${input.oy + input.rows}) exceeds ny (${input.ny})`);
 }
 
 /** the twelve months of sea-level temperature and precipitation of every sample, and the Köppen class of land */
 export function solve(fmg, input, metres) {
+  validate(input);
   const { Climate } = fmg.climate;
   const { ClimateRaster } = fmg.raster;
   const { Koppen } = fmg.koppen;
@@ -106,6 +135,7 @@ export function solve(fmg, input, metres) {
 }
 
 async function main() {
+  if (new Uint8Array(new Uint16Array([1]).buffer)[0] !== 1) throw new Error("the runner needs a little-endian host");
   const [inDir, outDir] = process.argv.slice(2);
   if (!inDir || !outDir) {
     console.error("usage: node aelthoria/climate-run.mjs <input dir> <output dir>");
