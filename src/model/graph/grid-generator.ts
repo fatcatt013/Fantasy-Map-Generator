@@ -246,7 +246,7 @@ class GridModule {
 
   /** near sea lakes get a lot of water inflow, most of them should break the threshold and flow out to sea (see Ancylus Lake) */
   openNearSeaLakes(): void {
-    if (options.generation.template === "Atoll") return; // no need for Atolls
+    if (options.generation.template === "atoll") return; // no need for Atolls
 
     const { cells, features } = grid;
     if (!features.find(f => f.type === "lake")) return; // no lakes
