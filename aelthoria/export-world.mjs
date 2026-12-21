@@ -27,7 +27,7 @@ const stopServer = () => {
 for (const sig of ["SIGINT", "SIGTERM"]) {
   process.on(sig, () => {
     stopServer();
-    process.exit(130);
+    process.exit(sig === "SIGINT" ? 130 : 143);
   });
 }
 
@@ -77,6 +77,9 @@ try {
       h: grid.cells.h[i],
       meters: Math.round(heightToMeters(grid.cells.h[i]))
     }));
+    const lakes = features
+      .filter(f => f?.type === "lake")
+      .map(f => ({ i: f.i, height: f.height, meters: Math.round(heightToMeters(f.height) * 10) / 10 }));
     const live = list => list.filter(e => e?.i && !e.removed);
     return {
       fmgVersion: VERSION,
@@ -91,6 +94,7 @@ try {
       },
       packCells,
       gridCells,
+      lakes,
       states: live(pack.states).map(s => ({ i: s.i, name: s.name })),
       cultures: live(pack.cultures).map(c => ({ i: c.i, name: c.name })),
       burgs: live(pack.burgs).map(b => ({
