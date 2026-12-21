@@ -4,7 +4,8 @@
 //      metres.f32  ny*nx float32, little-endian, rows north first, 0 over water
 // out: output.json {nx, ny, months, lapseRate, koppen[{code, name, color}]}
 //      temp-sea.f32, prec.f32  12*ny*nx float32: monthly sea-level °C, and mm in the month
-//      wind.f32  4*ny*nx float32, m/s at the surface: January east, January north, July east, July north
+//      wind.f32  4*ny*nx float32, m/s at the surface: January u, January v, July u, July v (u along a row: east;
+//                v along a column, toward row 0: north only where the raster's columns are meridians)
 //      koppen.u8  ny*nx: 0 for water, else the index into output.json's koppen, plus 1
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
